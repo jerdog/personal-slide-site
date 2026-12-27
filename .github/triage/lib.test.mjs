@@ -64,9 +64,28 @@ test("renderReview only comments inline on lines in the diff", () => {
   );
   assert.equal(comments.length, 1);
   assert.equal(comments[0].line, 2);
+  assert.match(body, /^\*\*Reviewed commit:\*\* abcdef0\n/);
   assert.match(body, /1 blocking, 1 minor/);
   assert.match(body, /outside/);
   assert.match(body, /x\.png/);
   assert.doesNotMatch(body, /dropped/);
   assert.deepEqual(labels, ["bug", "sensitive"]);
+});
+
+test("renderReview's outcome follows the findings that must be fixed", () => {
+  const outcome = (severities, unreviewed = []) =>
+    renderReview(
+      { type: "bug", summary: "", findings: severities.map((severity) => ({ severity, path: "", line: 0, comment: "x" })) },
+      { sensitive: [], commentable: new Map(), unreviewed, sha: "abcdef0123" },
+    ).outcome;
+  assert.equal(outcome(["blocking"]), "needs-fixes");
+  assert.equal(outcome(["minor", "should-fix"], ["x.png"]), "needs-fixes");
+  assert.equal(outcome(["minor"]), "ready-to-merge");
+  assert.equal(outcome([]), "ready-to-merge");
+  assert.equal(outcome([], ["x.png"]), null);
+});
+
+test("renderReview keeps an existing type label", () => {
+  const context = { sensitive: [], commentable: new Map(), unreviewed: [], sha: "abcdef0123", current: ["enhancement"] };
+  assert.deepEqual(renderReview({ type: "bug", summary: "", findings: [] }, context).labels, []);
 });

@@ -10,6 +10,12 @@ export const TYPE_LABELS = {
 const SEVERITIES = ["blocking", "should-fix", "minor"];
 const MAX_FINDINGS = 15;
 
+/** The review's outcome. At most one is on a pull request at a time. */
+export const OUTCOME_LABELS = {
+  "needs-fixes": { color: "d93f0b", description: "The automated review found problems to fix before merging" },
+  "ready-to-merge": { color: "0e8a16", description: "The automated review found nothing left to fix" },
+};
+
 // Decided from paths, not by Claude, so nothing written in a pull request can
 // talk its way out of the warning.
 const SENSITIVE = [
@@ -93,10 +99,15 @@ export function renderIssue(result, known, current = []) {
   return { labels, remove, body: parts.filter(Boolean).join("\n\n") };
 }
 
-/** Turns Claude's review into labels, a review body and inline comments. */
-export function renderReview(result, { sensitive, commentable, unreviewed, sha }) {
+/**
+ * Turns Claude's review into labels, a review body and inline comments.
+ * `outcome` is a key of OUTCOME_LABELS, or null when part of the change went
+ * unreviewed and so can't be called ready. `current` = labels already on it.
+ */
+export function renderReview(result, { sensitive, commentable, unreviewed, sha, current = [] }) {
   const labels = [];
-  if (TYPE_LABELS[result.type]) labels.push(TYPE_LABELS[result.type]);
+  const typed = Object.values(TYPE_LABELS).some((l) => l && current.includes(l));
+  if (TYPE_LABELS[result.type] && !typed) labels.push(TYPE_LABELS[result.type]);
   if (sensitive.length) labels.push("sensitive");
 
   const comments = [];
@@ -114,10 +125,16 @@ export function renderReview(result, { sensitive, commentable, unreviewed, sha }
     }
   }
 
+  // Minor findings are optional, so they don't hold a pull request back.
+  const mustFix = findings.some((f) => f.severity !== "minor");
+  const outcome = mustFix ? "needs-fixes" : unreviewed.length ? null : "ready-to-merge";
+
   const counts = SEVERITIES.map((s) => [findings.filter((f) => f.severity === s).length, s])
     .filter(([n]) => n)
     .map(([n, s]) => `${n} ${s}`);
   const parts = [
+    // Not in backticks, so GitHub links it to the commit.
+    `**Reviewed commit:** ${sha.slice(0, 7)}`,
     defuse(result.summary, 1500),
     `**Findings:** ${counts.length ? counts.join(", ") : "none"}`,
   ];
@@ -132,6 +149,6 @@ export function renderReview(result, { sensitive, commentable, unreviewed, sha }
       )}`,
     );
   }
-  parts.push(`<sub>Automated review of ${sha.slice(0, 7)}. It can be wrong, and a maintainer makes the decision.</sub>`);
-  return { labels, body: parts.join("\n\n"), comments };
+  parts.push(`<sub>Automated review. It can be wrong, and a maintainer makes the decision.</sub>`);
+  return { labels, outcome, body: parts.join("\n\n"), comments };
 }
