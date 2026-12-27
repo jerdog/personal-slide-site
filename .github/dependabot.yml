@@ -1,0 +1,55 @@
+# Routine updates arrive weekly, with minor and patch updates grouped into one
+# pull request per ecosystem. Majors stay out of those groups, so one that needs
+# code changes can't hold up the rest. Security updates ignore the schedule.
+#
+# Nothing here merges by itself: a merge to main deploys to production.
+#
+# Forks: GitHub leaves version updates off in a fork until you enable them in
+# the repo's Dependabot settings.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Above the default of 5, so a backlog of majors can't block the weekly group.
+    open-pull-requests-limit: 10
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+      # These packages have to change major version together, or the install or
+      # the build breaks.
+      react-major:
+        patterns: [react, react-dom, "@types/react", "@types/react-dom"]
+        update-types: [major]
+      react-router-major:
+        patterns: [react-router, "@react-router/*"]
+        update-types: [major]
+      tailwind-major:
+        patterns: [tailwindcss, "@tailwindcss/*"]
+        update-types: [major]
+    ignore:
+      # Should follow the Node version we run, not the newest one. Raise by hand.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # The triage bot has its own package.json and lockfile.
+  - package-ecosystem: npm
+    directory: /.github/triage
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      triage-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]

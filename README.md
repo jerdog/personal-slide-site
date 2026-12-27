@@ -164,6 +164,15 @@ Claude can reply to and label new issues, and review contributors' pull
 requests. It is off until you add an `ANTHROPIC_API_KEY` Actions secret; see
 [docs/TRIAGE.md](docs/TRIAGE.md).
 
+## Dependency updates and PR checks
+
+Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) opens grouped
+minor and patch updates weekly, and a separate pull request for each major
+version. In a fork, turn on version updates in the repo's Dependabot settings.
+
+Every pull request is type-checked and built
+([`check.yml`](.github/workflows/check.yml)). Nothing merges automatically.
+
 ## Automatic deploys (Cloudflare Workers Builds)
 
 The repo is connected to Cloudflare, which builds and deploys on push. The
