@@ -1,0 +1,6 @@
+# The question form is the catch-all, so every issue arrives with a type label.
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/jerdog/personal-slide-site/security
+    about: Please report vulnerabilities privately here, not in a public issue.

@@ -7,11 +7,13 @@ follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Questions
 
 Open a [GitHub Discussion](../../discussions) if the repo has them enabled,
-otherwise open an issue and label it as a question.
+otherwise open an issue with the **Question or anything
+else** form.
 
 ## Bugs
 
-Open an issue with:
+Open an issue with the **Bug report** form, or **Accessibility barrier** if
+something is hard to use with a disability or assistive technology. Include:
 
 - what you expected and what happened instead
 - steps to reproduce, and any error output
@@ -23,8 +25,8 @@ in public.
 
 ## Feature requests
 
-Open an issue describing the problem you want solved before writing a large
-change, so we can agree on the approach first.
+Use the **Feature request** form to describe the problem you want solved before
+writing a large change, so we can agree on the approach first.
 
 ## Pull requests
 
@@ -34,7 +36,8 @@ change, so we can agree on the approach first.
    and make sure they pass.
 4. Write commits with a clear, descriptive subject line.
 5. Open a pull request that explains what changed and why. Include screenshots
-   for UI changes.
+   for UI changes. Open it as a draft if it isn't ready; the automated review, if
+   the repo has it on, starts when you mark it ready.
 
 A maintainer will review it as time allows. Feedback is about the code, not the
 person.

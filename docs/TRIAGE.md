@@ -8,7 +8,7 @@ merges anything.
 
 | When | What happens |
 | --- | --- |
-| Someone opens an issue | Labels it by type (plus `accessibility` and `needs-info` when they apply), replies, asks for missing details and points to related open issues |
+| Someone opens an issue | Labels it by type if its form didn't (plus `accessibility` and `needs-info` when they apply), replies, asks for missing details and points to related open issues |
 | Someone opens a pull request, reopens it or marks it ready | Labels it by type, posts a review with inline comments, and adds `sensitive` if it touches auth, migrations, CI, dependencies, `wrangler.jsonc` or agent instructions |
 | A maintainer comments `/triage` or `/review` | Runs again on that issue or pull request, including on your own |
 
@@ -52,6 +52,17 @@ could achieve:
 
 A review can still be wrong or be talked into missing something. Treat it as a
 first pass, not as approval.
+
+## Issue forms and the pull request template
+
+The forms in `.github/ISSUE_TEMPLATE/` set the type label themselves, so issues
+are sorted even while triage is off, and Claude keeps that label. Use only labels
+that exist in the repo: GitHub ignores unknown ones without an error. If you
+rename a type label, change it in `TYPE_LABELS` in `lib.mjs` too.
+
+Claude reads the pull request description as text from a stranger, so keep
+instructions in HTML comments out of `.github/pull_request_template.md`: it could
+report them as an attempt to direct it.
 
 ## Changing it
 
