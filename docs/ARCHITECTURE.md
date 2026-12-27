@@ -77,7 +77,7 @@ matches on id, not slug, because local slugs can gain a `-2` suffix.
 
 | Thing | Name |
 | --- | --- |
-| Worker | `my-speaking` (rename freely in `wrangler.jsonc`) |
+| Worker | `my-speaking` (rename freely in `cloudflare.config.ts`) |
 | D1 | `speaking-db` (binding `DB`) |
 | R2 | `my-speaking-slides` (binding `SLIDES_BUCKET`) |
 | Domain | your own, e.g. `talks.example.com`; optional CDN `cdn.example.com` |

@@ -100,7 +100,7 @@ const read = (path) => readFileSync(path, "utf8");
 
 /** Source from the checked-out default branch, for judging how a change fits. */
 function source(changed) {
-  const files = execFileSync("git", ["ls-files", "app", "workers", "db", "scripts", "wrangler.jsonc", "package.json"], {
+  const files = execFileSync("git", ["ls-files", "app", "workers", "db", "scripts", "cloudflare.config.ts", "package.json"], {
     encoding: "utf8",
   })
     .split("\n")

@@ -21,7 +21,7 @@ to R2. No third-party conversion service is involved.
 
 1. Fork or clone this repo.
 2. Follow [First-time Cloudflare setup](#first-time-cloudflare-setup) below and
-   fill in the placeholders in `wrangler.jsonc` (D1 id, Access team domain and
+   fill in the placeholders in `cloudflare.config.ts` (D1 id, Access team domain and
    AUD, your admin email, optional Sessionize id and CDN domain).
 3. Deploy, then open `/admin/profile` to set your name, photo, bio, website and
    links. Until you do, the page shows "Your Name".
@@ -184,10 +184,10 @@ Builds), not in this repo, so they need to match:
 |---|---|
 | Build command | `npm run build` |
 | Deploy command (production branch) | `npm run deploy:ci` |
-| Non-production branch deploy command | `npx wrangler versions upload` |
+| Non-production branch deploy command | `npx cf workers versions create --prebuilt` |
 
 - `deploy:ci` applies pending D1 migrations and then deploys. If a migration
-  fails, `&&` stops before `wrangler deploy`, so the previous Worker keeps
+  fails, `&&` stops before `cf deploy`, so the previous Worker keeps
   serving.
 - **Never** use `deploy` or `deploy:ci` as the non-production command. Preview
   builds share the production D1 database, so a migration run from a branch
@@ -198,20 +198,33 @@ Builds), not in this repo, so they need to match:
 - The build's API token needs D1 edit permission, or the migration step fails
   with an authorization error.
 
+### Upgrading a site that still has `wrangler.jsonc`
+
+Configuration moved to `cloudflare.config.ts`, and Wrangler is no longer used.
+When you merge this change into your own copy:
+
+1. Copy your values from `wrangler.jsonc` into `cloudflare.config.ts` (Worker
+   name, D1 id, bucket name and the text values), then delete `wrangler.jsonc`.
+2. Before you merge or push, change the non-production deploy command in the
+   Cloudflare dashboard to the one in the table above.
+3. Run `npm run db:migrate:local`. Local data now lives in `.cloudflare/state`,
+   so your local site starts empty. Production data isn't affected.
+
 ## First-time Cloudflare setup
 
 These steps can't be scripted from the repo — do them once, then fill in
-`wrangler.jsonc`.
+`cloudflare.config.ts`. Sign in first with `npx cf auth login`; the Cloudflare CLI
+(`cf`) doesn't reuse a Wrangler login.
 
 1. **Create the D1 database and R2 bucket**
 
    ```bash
-   npx wrangler d1 create speaking-db
-   npx wrangler r2 bucket create my-speaking-slides
+   npx cf d1 create --name speaking-db
+   npx cf r2 buckets create --name my-speaking-slides
    ```
 
-   Put the returned `database_id` into `wrangler.jsonc`, then apply the schema
-   to the remote database:
+   Put the returned `uuid` into `cloudflare.config.ts` as the `DB` id, then apply
+   the schema to the remote database:
 
    ```bash
    npm run db:migrate:remote
@@ -230,7 +243,7 @@ These steps can't be scripted from the repo — do them once, then fill in
 
    In Zero Trust → Access → Applications, add a self-hosted application
    covering `<your-domain>/admin` (and `/api/talks*`), with a policy
-   allowing your email. Then copy into `wrangler.jsonc`:
+   allowing your email. Then copy into `cloudflare.config.ts`:
 
    - `CF_ACCESS_TEAM_DOMAIN` — e.g. `yourteam.cloudflareaccess.com`
    - `CF_ACCESS_AUD` — the application's Application Audience (AUD) tag
