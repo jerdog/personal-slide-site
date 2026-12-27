@@ -69,12 +69,19 @@ const bullets = (items) => items.map((i) => `- ${i}`).join("\n");
 /**
  * Turns Claude's issue triage into labels and a comment. `known` = open issue
  * numbers it was shown. `current` = labels already on the issue: the issue
- * forms set a type, and a second, different one would only confuse.
+ * forms set a type, and a second, different one would only confuse. The
+ * exception is `question`, which the catch-all form puts on everything, so a
+ * clearer type replaces it. `remove` lists the labels to take off.
  */
 export function renderIssue(result, known, current = []) {
   const labels = [];
-  const typed = Object.values(TYPE_LABELS).some((l) => l && current.includes(l));
-  if (TYPE_LABELS[result.type] && !typed) labels.push(TYPE_LABELS[result.type]);
+  const remove = [];
+  const type = TYPE_LABELS[result.type];
+  const existing = Object.values(TYPE_LABELS).filter((l) => l && current.includes(l));
+  if (type && existing.every((l) => l === TYPE_LABELS.question) && !existing.includes(type)) {
+    labels.push(type);
+    remove.push(...existing);
+  }
   if (result.accessibility === true) labels.push("accessibility");
   const missing = list(result.missing_info).slice(0, 5).map((m) => defuse(m, 300));
   if (missing.length) labels.push("needs-info");
@@ -83,7 +90,7 @@ export function renderIssue(result, known, current = []) {
   if (missing.length) parts.push(`**It would help to know:**\n${bullets(missing)}`);
   const duplicates = list(result.possible_duplicates).filter((n) => known.has(n)).slice(0, 3);
   if (duplicates.length) parts.push(`**Possibly related:** ${duplicates.map((n) => `#${n}`).join(", ")}`);
-  return { labels, body: parts.filter(Boolean).join("\n\n") };
+  return { labels, remove, body: parts.filter(Boolean).join("\n\n") };
 }
 
 /** Turns Claude's review into labels, a review body and inline comments. */

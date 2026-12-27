@@ -37,6 +37,18 @@ test("renderIssue keeps the type label an issue form set", () => {
   assert.deepEqual(renderIssue(result, new Set(), ["help wanted"]).labels, ["bug", "accessibility"]);
 });
 
+test("renderIssue replaces the catch-all form's question label with a clearer type", () => {
+  const triage = (type, current) => {
+    const result = { type, accessibility: false, reply: "Thanks.", missing_info: [], possible_duplicates: [] };
+    const { labels, remove } = renderIssue(result, new Set(), current);
+    return { labels, remove };
+  };
+  assert.deepEqual(triage("bug", ["question"]), { labels: ["bug"], remove: ["question"] });
+  assert.deepEqual(triage("question", ["question"]), { labels: [], remove: [] });
+  assert.deepEqual(triage("other", ["question"]), { labels: [], remove: [] });
+  assert.deepEqual(triage("feature", ["question", "bug"]), { labels: [], remove: [] });
+});
+
 test("renderReview only comments inline on lines in the diff", () => {
   const { comments, body, labels } = renderReview(
     {

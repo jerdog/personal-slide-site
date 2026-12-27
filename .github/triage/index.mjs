@@ -136,7 +136,7 @@ async function triageIssue(issue, requested) {
   const result = await ask({
     effort: "low",
     schema: ISSUE_SCHEMA,
-    system: `You triage new issues for an open source project. Classify the issue and draft a short first reply. Thank the reporter once, say what you understood, and answer the question if the README does. Ask only for details that are missing and needed. Issues usually come from a form, where "_No response_" marks an optional field left empty; that alone is no reason to ask. Don't promise a fix or a date. List an open issue as a possible duplicate only if it has the same cause or request. Write plain text without links.\n\n${UNTRUSTED}\n\n<readme>\n${read("README.md")}\n</readme>`,
+    system: `You triage new issues for an open source project. Classify the issue by what it says, and draft a short first reply. If the type is unclear, use "question" for someone asking for help and "other" for the rest. Thank the reporter once, say what you understood, and answer the question if the README does. Ask only for details that are missing and needed. Issues usually come from a form, where "_No response_" marks an optional field left empty; that alone is no reason to ask. Don't promise a fix or a date. List an open issue as a possible duplicate only if it has the same cause or request. Write plain text without links.\n\n${UNTRUSTED}\n\n<readme>\n${read("README.md")}\n</readme>`,
     content: `<submission>\n${JSON.stringify(
       {
         title: issue.title,
@@ -148,7 +148,7 @@ async function triageIssue(issue, requested) {
     )}\n</submission>`,
   });
 
-  const { labels, body } = renderIssue(
+  const { labels, remove, body } = renderIssue(
     result,
     new Set(open.map((i) => i.number)),
     issue.labels.map((l) => l.name),
@@ -160,6 +160,10 @@ async function triageIssue(issue, requested) {
   if (previous) await gh(`/issues/comments/${previous.id}`, { method: "PATCH", body: { body: text } });
   else await gh(`/issues/${issue.number}/comments`, { method: "POST", body: { body: text } });
   await addLabels(issue.number, labels);
+  // After adding, so a failure in between leaves two types rather than none.
+  for (const label of remove) {
+    await gh(`/issues/${issue.number}/labels/${encodeURIComponent(label)}`, { method: "DELETE" });
+  }
 }
 
 async function reviewPull(number, requested) {
