@@ -1,4 +1,5 @@
-# Tells triage.yml that a pull request is ready to look at, and does nothing else.
+# Tells triage.yml that a pull request is ready to look at or has new commits, and
+# does nothing else.
 #
 # A fork's pull_request run gets no secrets, so it can't call Claude itself.
 # Finishing this run triggers triage.yml through workflow_run, which does have
@@ -11,13 +12,14 @@ name: PR opened
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review, synchronize]
 
 permissions: {}
 
 jobs:
   signal:
-    if: ${{ !github.event.pull_request.draft }}
+    # New commits count on drafts too: one that was reviewed needs another look.
+    if: ${{ !github.event.pull_request.draft || github.event.action == 'synchronize' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
