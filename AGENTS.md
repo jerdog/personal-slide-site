@@ -28,8 +28,8 @@ There is no test suite and no linter. `npm run typecheck` is the verification
 gate; run it before saying work is done (CI runs it and `npm run build` on every
 PR). For UI changes, run the dev server and
 look at the page, then run `npm run a11y` against it (needs
-`npx playwright install chromium` and `npm run db:seed:a11y` once; CI runs it on
-every PR; see the README). Use `neutral-500` or lighter for text: `600`/`700`
+`npx playwright install chromium` and `npm run db:seed:a11y` once; CI runs it
+when a PR touches anything the pages are built from; see the README). Use `neutral-500` or lighter for text: `600`/`700`
 fail contrast in both themes.
 
 ## Layout

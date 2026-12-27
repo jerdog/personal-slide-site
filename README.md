@@ -153,8 +153,9 @@ npm run dev                       # in another terminal
 npm run a11y                      # A11Y_BASE_URL=... for a different port
 ```
 
-The same check runs on every pull request and push to `main`
-(`.github/workflows/a11y.yml`). When you add a page or a state that only appears
+The same check runs on pull requests and pushes to `main` that change something
+the pages are built from, such as `app/`, `db/` or the dependencies; the full
+list is in `.github/workflows/a11y.yml`. When you add a page or a state that only appears
 after interaction, add it to `SCENARIOS` in `scripts/a11y.mjs`. axe catches only
 part of what matters, so keyboard-test new UI by hand as well.
 
