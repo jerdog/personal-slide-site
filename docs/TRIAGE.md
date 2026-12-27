@@ -22,12 +22,14 @@ to ten a day per pull request.
 
 | Label | Meaning |
 | --- | --- |
-| `needs-fixes` | The latest review has `blocking` or `should-fix` findings. Don't merge yet |
-| `ready-to-merge` | The latest review has nothing left to fix. `minor` findings are optional and may remain |
-| Neither | Not reviewed yet, new commits are waiting for a review, or some files had no diff to review |
+| `needs-fixes` | The latest review has `blocking` or `should-fix` findings, or a check is failing. Don't merge yet |
+| `ready-to-merge` | The latest review has nothing left to fix and the checks pass. `minor` findings are optional and may remain |
+| Neither | Not reviewed yet, new commits are waiting for a review, checks haven't finished, or some files had no diff to review |
 
-These cover the review only. They don't know whether checks pass, and they don't
-stop anyone merging. When a `sensitive` pull request is `ready-to-merge`, still
+The labels update when a check workflow finishes. If you add or rename one, list
+it under `workflow_run` in `triage.yml`. Checks from other services count once
+they've finished, but don't trigger an update themselves. The labels don't stop
+anyone merging. When a `sensitive` pull request is `ready-to-merge`, still
 read it yourself.
 
 If a finding is wrong or you accept it, reply to its comment saying so, then

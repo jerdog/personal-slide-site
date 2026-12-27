@@ -12,8 +12,8 @@ const MAX_FINDINGS = 15;
 
 /** The review's outcome. At most one is on a pull request at a time. */
 export const OUTCOME_LABELS = {
-  "needs-fixes": { color: "d93f0b", description: "The automated review found problems to fix before merging" },
-  "ready-to-merge": { color: "0e8a16", description: "The automated review found nothing left to fix" },
+  "needs-fixes": { color: "d93f0b", description: "The review or the checks found problems to fix before merging" },
+  "ready-to-merge": { color: "0e8a16", description: "The review found nothing left to fix and the checks pass" },
 };
 
 // Decided from paths, not by Claude, so nothing written in a pull request can
@@ -100,11 +100,42 @@ export function renderIssue(result, known, current = []) {
 }
 
 /**
+ * Sums up a commit's check runs. Other services' unfinished checks don't count
+ * as waiting, because nothing would tell us when they finish.
+ */
+export function summarizeChecks(runs) {
+  const failing = runs
+    .filter((r) => ["failure", "timed_out", "startup_failure"].includes(r.conclusion))
+    .map((r) => r.name);
+  const passed = runs.filter((r) => ["success", "neutral", "skipped"].includes(r.conclusion));
+  const waiting = runs.filter((r) => r.app?.slug === "github-actions").some((r) => !passed.includes(r));
+  // No checks at all usually means GitHub is holding them for approval.
+  return { failing, passed: !failing.length && !waiting && passed.length > 0 };
+}
+
+/** The label for a review outcome once the commit's checks are taken into account. */
+export function outcomeWithChecks(outcome, checks) {
+  if (outcome === "needs-fixes" || checks.failing.length) return "needs-fixes";
+  return outcome === "ready-to-merge" && checks.passed ? outcome : null;
+}
+
+// Kept in the review itself, so the label can be worked out again when checks
+// finish. `defuse` breaks HTML comments, so nothing quoted can imitate it.
+const OUTCOME_COMMENT = /<!-- outcome: ([\w-]+) -->/;
+
+/** The outcome a past review recorded: a label, null for neither, or undefined if it predates this. */
+export function recordedOutcome(body) {
+  const found = OUTCOME_COMMENT.exec(body)?.[1];
+  if (!found) return undefined;
+  return found in OUTCOME_LABELS ? found : null;
+}
+
+/**
  * Turns Claude's review into labels, a review body and inline comments.
  * `outcome` is a key of OUTCOME_LABELS, or null when part of the change went
  * unreviewed and so can't be called ready. `current` = labels already on it.
  */
-export function renderReview(result, { sensitive, commentable, unreviewed, sha, current = [] }) {
+export function renderReview(result, { sensitive, commentable, unreviewed, sha, current = [], failing = [] }) {
   const labels = [];
   const typed = Object.values(TYPE_LABELS).some((l) => l && current.includes(l));
   if (TYPE_LABELS[result.type] && !typed) labels.push(TYPE_LABELS[result.type]);
@@ -133,11 +164,13 @@ export function renderReview(result, { sensitive, commentable, unreviewed, sha, 
     .filter(([n]) => n)
     .map(([n, s]) => `${n} ${s}`);
   const parts = [
+    `<!-- outcome: ${outcome ?? "none"} -->`,
     // Not in backticks, so GitHub links it to the commit.
     `**Reviewed commit:** ${sha.slice(0, 7)}`,
     defuse(result.summary, 1500),
     `**Findings:** ${counts.length ? counts.join(", ") : "none"}`,
   ];
+  if (failing.length) parts.push(`**Checks failing:** ${failing.map((n) => defuse(n, 100)).join(", ")}`);
   if (sensitive.length) {
     parts.push(`**Needs a careful human look, because it changes:**\n${bullets(sensitive)}`);
   }

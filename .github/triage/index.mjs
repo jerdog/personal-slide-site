@@ -2,7 +2,16 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
-import { OUTCOME_LABELS, annotatePatch, renderIssue, renderReview, sensitiveAreas } from "./lib.mjs";
+import {
+  OUTCOME_LABELS,
+  annotatePatch,
+  outcomeWithChecks,
+  recordedOutcome,
+  renderIssue,
+  renderReview,
+  sensitiveAreas,
+  summarizeChecks,
+} from "./lib.mjs";
 
 const MODEL = process.env.TRIAGE_MODEL || "claude-opus-5-6";
 const MARKER = "<!-- triage-bot -->";
@@ -139,6 +148,10 @@ async function removeLabel(number, label) {
   }
 }
 
+async function getChecks(sha) {
+  return summarizeChecks((await gh(`/commits/${sha}/check-runs?per_page=100`)).check_runs);
+}
+
 /** Puts `outcome` on the pull request in place of the other outcome labels. */
 async function setOutcome(number, outcome) {
   for (const label of Object.keys(OUTCOME_LABELS)) {
@@ -213,7 +226,6 @@ async function triageIssue(issue, requested) {
 }
 
 async function skipReview(pull, reviews) {
-  if (reviews.some((r) => r.commit_id === pull.head.sha)) return "this commit is already reviewed";
   // Once reviewed, a pull request is reviewed again on new commits, whoever opened it.
   if (reviews.length) {
     const today = reviews.filter((r) => Date.parse(r.submitted_at) > Date.now() - DAY);
@@ -232,6 +244,12 @@ async function reviewPull(number, requested, attempt = 1) {
   // First, so the label never vouches for commits nobody has reviewed, even if
   // this run is skipped or fails.
   if (last && last.commit_id !== sha) await removeLabel(number, "ready-to-merge");
+
+  if (!requested && last?.commit_id === sha) {
+    const outcome = recordedOutcome(last.body);
+    if (outcome !== undefined) await setOutcome(number, outcomeWithChecks(outcome, await getChecks(sha)));
+    return console.log(`#${number} is already reviewed at this commit. Updated its label from the checks.`);
+  }
 
   const skip = !requested && (await skipReview(pull, reviews));
   if (skip) return console.log(`Skipping #${number}: ${skip}`);
@@ -288,12 +306,14 @@ async function reviewPull(number, requested, attempt = 1) {
     console.log(`#${number} has new commits. Starting over.`);
     return reviewPull(number, requested, attempt + 1);
   }
+  const checks = await getChecks(sha);
   const review = renderReview(result, {
     sensitive,
     commentable,
     unreviewed,
     sha,
     current: now.labels.map((l) => l.name),
+    failing: checks.failing,
   });
   // Always COMMENT: approving or blocking is a person's call.
   await gh(`/pulls/${number}/reviews`, {
@@ -301,7 +321,7 @@ async function reviewPull(number, requested, attempt = 1) {
     body: { commit_id: sha, event: "COMMENT", body: `${MARKER}\n${review.body}`, comments: review.comments },
   });
   await addLabels(number, review.labels);
-  if (now.state === "open") await setOutcome(number, review.outcome);
+  if (now.state === "open") await setOutcome(number, outcomeWithChecks(review.outcome, checks));
 }
 
 /** workflow_run lists no pull requests for forks, so match on branch and commit. */
