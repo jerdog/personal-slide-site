@@ -8,7 +8,7 @@ merges anything.
 
 | When | What happens |
 | --- | --- |
-| Someone opens an issue | Labels it by type if its form didn't (plus `accessibility` and `needs-info` when they apply), replies, asks for missing details and points to related open issues |
+| Someone opens an issue | Labels it by type if its form didn't, or if the catch-all form's `question` label doesn't fit (plus `accessibility` and `needs-info` when they apply), replies, asks for missing details and points to related open issues |
 | Someone opens a pull request, reopens it or marks it ready | Labels it by type, posts a review with inline comments, and adds `sensitive` if it touches auth, migrations, CI, dependencies, `wrangler.jsonc` or agent instructions |
 | A maintainer comments `/triage` or `/review` | Runs again on that issue or pull request, including on your own |
 
