@@ -15,7 +15,10 @@ on:
   issue_comment:
     types: [created]
   workflow_run:
-    workflows: [PR opened]
+    # The checks are here because their results decide the review labels. Any of
+    # these can start a review: a waiting run is dropped when a newer one queues,
+    # so the last one has to be able to do the whole job.
+    workflows: [PR opened, Check, Accessibility]
     types: [completed]
 
 permissions: {}
@@ -30,13 +33,14 @@ jobs:
       github.event_name == 'issues' ||
       (github.event_name == 'workflow_run' &&
         github.event.workflow_run.event == 'pull_request' &&
-        github.event.workflow_run.conclusion == 'success') ||
+        contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion)) ||
       (github.event_name == 'issue_comment' &&
         contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
         (startsWith(github.event.comment.body, '/triage') || startsWith(github.event.comment.body, '/review')))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      checks: read
       contents: read
       issues: write
       pull-requests: write
