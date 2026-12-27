@@ -43,6 +43,8 @@ fail contrast in both themes.
 - `app/lib/db.ts` – every D1 query. `app/lib/r2.ts` – builds every R2 key; if
   the layout changes, update the key patterns in `app/routes/slides.ts` too.
 - `db/migrations/` – D1 migrations, applied in order by filename.
+- `.github/triage/` – the bot that triages issues and reviews PRs; read
+  [`docs/TRIAGE.md`](docs/TRIAGE.md) before editing it or its workflows.
 
 Full explanation: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 

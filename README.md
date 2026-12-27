@@ -158,6 +158,12 @@ The same check runs on every pull request and push to `main`
 after interaction, add it to `SCENARIOS` in `scripts/a11y.mjs`. axe catches only
 part of what matters, so keyboard-test new UI by hand as well.
 
+## Issue and pull request triage
+
+Claude can reply to and label new issues, and review contributors' pull
+requests. It is off until you add an `ANTHROPIC_API_KEY` Actions secret; see
+[docs/TRIAGE.md](docs/TRIAGE.md).
+
 ## Automatic deploys (Cloudflare Workers Builds)
 
 The repo is connected to Cloudflare, which builds and deploys on push. The
