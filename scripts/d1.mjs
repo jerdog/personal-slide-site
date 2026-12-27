@@ -33,10 +33,13 @@ if (command === "migrate" && (arg === "--local" || arg === "--remote")) {
   process.exit(1);
 }
 
-const { status, error } = spawnSync("cf", ["d1", ...args], {
-  cwd: fileURLToPath(new URL("..", import.meta.url)),
+// Runs cf's script with this Node rather than the `cf` command: on Windows that
+// is a .cmd file, which needs a shell, and a shell would mangle the SQL.
+const root = new URL("..", import.meta.url);
+const cf = new URL("node_modules/cf/bin/cf", root);
+const { status, error } = spawnSync(process.execPath, [fileURLToPath(cf), "d1", ...args], {
+  cwd: fileURLToPath(root),
   stdio: "inherit",
-  shell: false,
 });
 if (error) console.error(error.message);
 process.exit(status ?? 1);

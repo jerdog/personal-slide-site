@@ -5,6 +5,9 @@
     ".react-router/types/**/*",
     ".cloudflare/types"
   ],
+  // The second is what `wrangler types` used to write. It is gitignored, so old
+  // checkouts still have it, and its stale Env would clash with the new types.
+  "exclude": ["node_modules", "worker-configuration.d.ts"],
   "compilerOptions": {
     "lib": ["DOM", "DOM.Iterable", "ES2022"],
     "types": ["vite/client"],
