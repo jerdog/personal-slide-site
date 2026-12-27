@@ -136,7 +136,7 @@ async function triageIssue(issue, requested) {
   const result = await ask({
     effort: "low",
     schema: ISSUE_SCHEMA,
-    system: `You triage new issues for an open source project. Classify the issue and draft a short first reply. Thank the reporter once, say what you understood, and answer the question if the README does. Ask only for details that are missing and needed. Don't promise a fix or a date. List an open issue as a possible duplicate only if it has the same cause or request. Write plain text without links.\n\n${UNTRUSTED}\n\n<readme>\n${read("README.md")}\n</readme>`,
+    system: `You triage new issues for an open source project. Classify the issue and draft a short first reply. Thank the reporter once, say what you understood, and answer the question if the README does. Ask only for details that are missing and needed. Issues usually come from a form, where "_No response_" marks an optional field left empty; that alone is no reason to ask. Don't promise a fix or a date. List an open issue as a possible duplicate only if it has the same cause or request. Write plain text without links.\n\n${UNTRUSTED}\n\n<readme>\n${read("README.md")}\n</readme>`,
     content: `<submission>\n${JSON.stringify(
       {
         title: issue.title,
@@ -148,7 +148,11 @@ async function triageIssue(issue, requested) {
     )}\n</submission>`,
   });
 
-  const { labels, body } = renderIssue(result, new Set(open.map((i) => i.number)));
+  const { labels, body } = renderIssue(
+    result,
+    new Set(open.map((i) => i.number)),
+    issue.labels.map((l) => l.name),
+  );
   const text = `${MARKER}\n${body}\n\n<sub>Automated first reply. A maintainer will follow up.</sub>`;
   const previous = (await ghAll(`/issues/${issue.number}/comments`)).find(
     (c) => c.user?.login === BOT && c.body.startsWith(MARKER),

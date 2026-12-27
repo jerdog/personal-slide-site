@@ -66,10 +66,15 @@ export function annotatePatch(patch) {
 const list = (v) => (Array.isArray(v) ? v : []);
 const bullets = (items) => items.map((i) => `- ${i}`).join("\n");
 
-/** Turns Claude's issue triage into labels and a comment. `known` = open issue numbers it was shown. */
-export function renderIssue(result, known) {
+/**
+ * Turns Claude's issue triage into labels and a comment. `known` = open issue
+ * numbers it was shown. `current` = labels already on the issue: the issue
+ * forms set a type, and a second, different one would only confuse.
+ */
+export function renderIssue(result, known, current = []) {
   const labels = [];
-  if (TYPE_LABELS[result.type]) labels.push(TYPE_LABELS[result.type]);
+  const typed = Object.values(TYPE_LABELS).some((l) => l && current.includes(l));
+  if (TYPE_LABELS[result.type] && !typed) labels.push(TYPE_LABELS[result.type]);
   if (result.accessibility === true) labels.push("accessibility");
   const missing = list(result.missing_info).slice(0, 5).map((m) => defuse(m, 300));
   if (missing.length) labels.push("needs-info");

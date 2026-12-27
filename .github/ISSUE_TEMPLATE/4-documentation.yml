@@ -1,0 +1,17 @@
+name: Documentation problem
+description: Something in the README or docs is wrong, missing or unclear
+labels: [documentation]
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Which page or section?
+      placeholder: README, "First-time Cloudflare setup", step 3
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What's wrong, missing or unclear?
+    validations:
+      required: true

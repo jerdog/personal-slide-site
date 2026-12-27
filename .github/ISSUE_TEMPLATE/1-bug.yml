@@ -1,0 +1,60 @@
+name: Bug report
+description: Something doesn't work the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Please remove API tokens, `.dev.vars` contents, email addresses and anything else private.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to /admin/talks/new
+        2. Pick a PDF
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Public pages (home, talk page, slides)
+        - Admin (talks, profile, publishing)
+        - Uploading or rendering a deck
+        - Noti.st or Sessionize import
+        - Setup, deploy or database migrations
+        - Somewhere else
+    validations:
+      required: true
+  - type: dropdown
+    id: running
+    attributes:
+      label: Where is it running?
+      options:
+        - Deployed to Cloudflare
+        - Local dev server
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and OS. For setup or build problems, your Node version too.
+      placeholder: Firefox 140 on macOS, Node 24
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output
+      description: From the browser console, terminal or Worker logs, if there is any.
+      render: text

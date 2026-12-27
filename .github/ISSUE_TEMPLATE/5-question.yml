@@ -1,0 +1,17 @@
+name: Question or anything else
+description: Ask for help, or raise something the other forms don't fit
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Please remove API tokens, `.dev.vars` contents, email addresses and anything else private.
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to know?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried or read so far?

@@ -31,6 +31,12 @@ test("renderIssue drops unknown types and invented duplicates", () => {
   assert.doesNotMatch(body, /999/);
 });
 
+test("renderIssue keeps the type label an issue form set", () => {
+  const result = { type: "bug", accessibility: true, reply: "Thanks.", missing_info: [], possible_duplicates: [] };
+  assert.deepEqual(renderIssue(result, new Set(), ["enhancement"]).labels, ["accessibility"]);
+  assert.deepEqual(renderIssue(result, new Set(), ["help wanted"]).labels, ["bug", "accessibility"]);
+});
+
 test("renderReview only comments inline on lines in the diff", () => {
   const { comments, body, labels } = renderReview(
     {
