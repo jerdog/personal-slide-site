@@ -5,10 +5,38 @@
 # production.
 name: Accessibility
 
+# Runs only when something that can change the rendered pages, or the check
+# itself, has changed. Keep the two lists the same, and add any new top-level
+# file or folder the site is built from. Don't make this a required status check
+# while it has a path filter: a skipped workflow stays pending and blocks merging.
 on:
   pull_request:
+    paths:
+      - "app/**"
+      - "workers/**"
+      - "public/**"
+      - "db/**"
+      - "scripts/a11y.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - "wrangler.jsonc"
+      - "tsconfig.json"
+      - "*.config.*"
+      - ".github/workflows/a11y.yml"
   push:
     branches: [main]
+    paths:
+      - "app/**"
+      - "workers/**"
+      - "public/**"
+      - "db/**"
+      - "scripts/a11y.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - "wrangler.jsonc"
+      - "tsconfig.json"
+      - "*.config.*"
+      - ".github/workflows/a11y.yml"
 
 permissions:
   contents: read
