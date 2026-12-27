@@ -9,7 +9,7 @@ export default defineConfig({
     watch: {
       // Local D1/R2 state lives here; its SQLite WAL churns on every request
       // and would otherwise invalidate the module graph mid-request.
-      ignored: ["**/.wrangler/**"],
+      ignored: ["**/.cloudflare/**"],
     },
   },
   plugins: [

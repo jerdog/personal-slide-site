@@ -21,8 +21,9 @@ export const OUTCOME_LABELS = {
 const SENSITIVE = [
   [/^\.github\//, "CI or this triage bot"],
   [/^db\/migrations\//, "database migrations (run against production on merge)"],
+  [/^scripts\/d1\.mjs$/, "the D1 migration script (runs against production on merge)"],
   [/^app\/lib\/access\.server\.ts$/, "admin authentication"],
-  [/^wrangler\.jsonc$/, "Cloudflare configuration"],
+  [/^cloudflare\.config\.ts$/, "Cloudflare configuration"],
   [/(^|\/)(package(-lock)?\.json|\.npmrc)$/, "dependencies or scripts"],
   [/(^|\/)(AGENTS|CLAUDE)\.md$|^\.claude\//, "instructions for AI agents"],
 ];

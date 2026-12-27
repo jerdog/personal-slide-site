@@ -18,9 +18,9 @@ Needs Node 22.22 or newer (React Router's minimum; CI uses 24).
 npm ci
 npm run db:migrate:local   # create/upgrade the local D1 (required before dev)
 npm run dev                # http://localhost:5173, admin auto-auths as ADMIN_EMAIL
-npm run typecheck          # wrangler types + react-router typegen + tsc -b
+npm run typecheck          # cf workers types + react-router typegen + tsc -b
 npm run build
-npm run deploy             # build + apply remote migrations + wrangler deploy (production!)
+npm run deploy             # build + apply remote migrations + cf deploy (production!)
 npm run db:migrate:remote  # applies migrations to PRODUCTION D1
 ```
 
@@ -51,9 +51,9 @@ Full explanation: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Rules that are easy to break
 
-1. **Binding names are API.** `DB` and `SLIDES_BUCKET` in `wrangler.jsonc` are
+1. **Binding names are API.** `DB` and `SLIDES_BUCKET` in `cloudflare.config.ts` are
    what the code reads (`env.DB`). Don't rename them; the resource names are
-   separate. Re-run `npm run typecheck` after editing `wrangler.jsonc`.
+   separate. Re-run `npm run typecheck` after editing `cloudflare.config.ts`.
 2. **Schema changes = a new migration file** (`db/migrations/000N_*.sql`).
    Never edit an applied migration. Add a talk column to `TalkRow`, `Talk` and
    `fromRow` in `app/lib/db.ts` (for the profile: `ProfileRow`, `Profile` and
@@ -75,7 +75,8 @@ Full explanation: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Secrets and production
 
-- `.dev.vars` (optional, gitignored) overrides `wrangler.jsonc` `vars` locally
+- `.dev.vars` (optional, gitignored) overrides the text values in
+  `cloudflare.config.ts` in dev
   and may hold a Cloudflare account id and API token. Never
   print, commit or paste it. Don't use it to hit production resources unless the
   user asks.
@@ -86,12 +87,12 @@ Full explanation: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
   happen through Cloudflare Workers Builds on merge (deploy command
   `npm run deploy:ci`); see the README. Never use `deploy`/`deploy:ci` as the
   non-production deploy command, since previews share the production D1.
-- `wrangler.jsonc` `vars` are public config (Access AUD, admin email, etc.),
+- The text values in `cloudflare.config.ts` are public config (Access AUD, admin email, etc.),
   not secrets.
 
 ## Conventions
 
 - TypeScript, 2-space indent, double quotes, `~/` alias for `app/`.
 - Tailwind v4 (via `@tailwindcss/vite`), styles in `app/app.css`.
-- Comments explain *why* (see existing ones in `db/migrations`, `wrangler.jsonc`).
+- Comments explain *why* (see existing ones in `db/migrations`, `cloudflare.config.ts`).
 - Small, single-purpose commits with a descriptive subject line.
