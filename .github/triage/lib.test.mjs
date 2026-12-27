@@ -64,6 +64,7 @@ test("renderReview only comments inline on lines in the diff", () => {
   );
   assert.equal(comments.length, 1);
   assert.equal(comments[0].line, 2);
+  assert.match(body, /^\*\*Reviewed commit:\*\* abcdef0\n/);
   assert.match(body, /1 blocking, 1 minor/);
   assert.match(body, /outside/);
   assert.match(body, /x\.png/);

@@ -257,7 +257,7 @@ async function reviewPull(number, requested, attempt = 1) {
   if (diff.length > MAX_DIFF_CHARS) {
     await gh(`/issues/${number}/comments`, {
       method: "POST",
-      body: { body: `${MARKER}\nThis pull request is too large for an automated review. Splitting it up would help a maintainer too.` },
+      body: { body: `${MARKER}\n**Not reviewed:** ${sha.slice(0, 7)}\n\nThis pull request is too large for an automated review. Splitting it up would help a maintainer too.` },
     });
     return addLabels(number, sensitive.length ? ["sensitive"] : []);
   }

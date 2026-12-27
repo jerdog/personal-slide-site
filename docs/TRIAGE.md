@@ -37,7 +37,8 @@ GitHub may hold workflows on a new contributor's pull request until you click
 **Approve workflows to run**. The review waits for that click too. To get the
 review first, comment `/review`, which doesn't need the approval. New commits can
 be held the same way, and until you approve them the labels still describe the
-earlier commit. The review names the commit it covers.
+earlier commit. The first line of each review names the
+commit it covers.
 
 ## Setup
 

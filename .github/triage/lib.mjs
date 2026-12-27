@@ -133,6 +133,8 @@ export function renderReview(result, { sensitive, commentable, unreviewed, sha, 
     .filter(([n]) => n)
     .map(([n, s]) => `${n} ${s}`);
   const parts = [
+    // Not in backticks, so GitHub links it to the commit.
+    `**Reviewed commit:** ${sha.slice(0, 7)}`,
     defuse(result.summary, 1500),
     `**Findings:** ${counts.length ? counts.join(", ") : "none"}`,
   ];
@@ -147,6 +149,6 @@ export function renderReview(result, { sensitive, commentable, unreviewed, sha, 
       )}`,
     );
   }
-  parts.push(`<sub>Automated review of ${sha.slice(0, 7)}. It can be wrong, and a maintainer makes the decision.</sub>`);
+  parts.push(`<sub>Automated review. It can be wrong, and a maintainer makes the decision.</sub>`);
   return { labels, outcome, body: parts.join("\n\n"), comments };
 }
