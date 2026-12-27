@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" role="img" aria-label="Placeholder profile photo">
+  <rect width="112" height="112" fill="#404040"/>
+  <circle cx="56" cy="44" r="20" fill="#a3a3a3"/>
+  <path d="M16 112c0-24 18-40 40-40s40 16 40 40z" fill="#a3a3a3"/>
+</svg>
