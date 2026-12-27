@@ -1,0 +1,24 @@
+# Tells triage.yml that a pull request is ready to look at, and does nothing else.
+#
+# A fork's pull_request run gets no secrets, so it can't call Claude itself.
+# Finishing this run triggers triage.yml through workflow_run, which does have
+# secrets but only ever runs the default branch's code. (pull_request_target
+# would do it in one file, but GitHub blocks it by default in public repos.)
+#
+# A pull request can edit this file. That's fine: triage.yml trusts nothing from
+# it beyond "a run finished", and looks the pull request up itself.
+name: PR opened
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  signal:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "Ready for triage"

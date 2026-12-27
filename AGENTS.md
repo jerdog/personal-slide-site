@@ -38,6 +38,8 @@ look at the page, then run `npm run a11y` against it (needs
 - `app/lib/*.client.ts` – browser-only (PDF rasterizing, upload orchestration).
 - `app/lib/db.ts`, `r2.ts` – the only places that touch D1 / R2 key layout.
 - `db/migrations/` – D1 migrations, applied in order by filename.
+- `.github/triage/` – the bot that triages issues and reviews PRs; read
+  [`docs/TRIAGE.md`](docs/TRIAGE.md) before editing it or its workflows.
 
 Full explanation: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 

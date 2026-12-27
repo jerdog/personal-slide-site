@@ -1,0 +1,125 @@
+// Pure helpers: no network, no environment. Tested in lib.test.mjs.
+
+export const TYPE_LABELS = {
+  bug: "bug",
+  feature: "enhancement",
+  documentation: "documentation",
+  question: "question",
+  other: null,
+};
+const SEVERITIES = ["blocking", "should-fix", "minor"];
+const MAX_FINDINGS = 15;
+
+// Decided from paths, not by Claude, so nothing written in a pull request can
+// talk its way out of the warning.
+const SENSITIVE = [
+  [/^\.github\//, "CI or this triage bot"],
+  [/^db\/migrations\//, "database migrations (run against production on merge)"],
+  [/^app\/lib\/access\.server\.ts$/, "admin authentication"],
+  [/^wrangler\.jsonc$/, "Cloudflare configuration"],
+  [/(^|\/)(package(-lock)?\.json|\.npmrc)$/, "dependencies or scripts"],
+  [/(^|\/)(AGENTS|CLAUDE)\.md$|^\.claude\//, "instructions for AI agents"],
+];
+
+export function sensitiveAreas(files) {
+  const paths = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
+  return SENSITIVE.filter(([re]) => paths.some((p) => re.test(p))).map(([, name]) => name);
+}
+
+/**
+ * Claude's words are posted under the bot's name but can be steered by whoever
+ * wrote the issue or diff. Stop them pinging people, embedding HTML or images,
+ * or making clickable links. A zero-width space breaks each without changing
+ * how the text reads.
+ */
+export function defuse(text, max = 4000) {
+  const s = String(text ?? "").trim();
+  const cut = s.length > max ? `${s.slice(0, max)}…` : s;
+  return cut
+    .replace(/@(?=\w)/g, "@\u200b")
+    .replace(/<(?=[\w/!?])/g, "<\u200b")
+    .replace(/\](?=[([:])/g, "]\u200b")
+    .replace(/:\/\//g, ":\u200b//")
+    .replace(/\bwww\./gi, "www\u200b.");
+}
+
+/** Numbers each line of a patch and records which lines GitHub accepts comments on. */
+export function annotatePatch(patch) {
+  const commentable = new Set();
+  let line = 0;
+  const text = patch
+    .split("\n")
+    .map((row) => {
+      const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(row);
+      if (hunk) {
+        line = Number(hunk[1]);
+        return row;
+      }
+      if (row.startsWith("-") || row.startsWith("\\")) return `      ${row}`;
+      commentable.add(line);
+      return `${String(line++).padStart(5)} ${row}`;
+    })
+    .join("\n");
+  return { text, commentable };
+}
+
+const list = (v) => (Array.isArray(v) ? v : []);
+const bullets = (items) => items.map((i) => `- ${i}`).join("\n");
+
+/** Turns Claude's issue triage into labels and a comment. `known` = open issue numbers it was shown. */
+export function renderIssue(result, known) {
+  const labels = [];
+  if (TYPE_LABELS[result.type]) labels.push(TYPE_LABELS[result.type]);
+  if (result.accessibility === true) labels.push("accessibility");
+  const missing = list(result.missing_info).slice(0, 5).map((m) => defuse(m, 300));
+  if (missing.length) labels.push("needs-info");
+
+  const parts = [defuse(result.reply, 1500)];
+  if (missing.length) parts.push(`**It would help to know:**\n${bullets(missing)}`);
+  const duplicates = list(result.possible_duplicates).filter((n) => known.has(n)).slice(0, 3);
+  if (duplicates.length) parts.push(`**Possibly related:** ${duplicates.map((n) => `#${n}`).join(", ")}`);
+  return { labels, body: parts.filter(Boolean).join("\n\n") };
+}
+
+/** Turns Claude's review into labels, a review body and inline comments. */
+export function renderReview(result, { sensitive, commentable, unreviewed, sha }) {
+  const labels = [];
+  if (TYPE_LABELS[result.type]) labels.push(TYPE_LABELS[result.type]);
+  if (sensitive.length) labels.push("sensitive");
+
+  const comments = [];
+  const general = [];
+  const findings = list(result.findings)
+    .filter((f) => SEVERITIES.includes(f.severity))
+    .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity))
+    .slice(0, MAX_FINDINGS);
+  for (const f of findings) {
+    const text = `**${f.severity}:** ${defuse(f.comment, 1500)}`;
+    if (commentable.get(f.path)?.has(f.line)) {
+      comments.push({ path: f.path, line: f.line, side: "RIGHT", body: text });
+    } else {
+      general.push(`${f.path ? `\`${defuse(f.path, 200).replaceAll("`", "")}\`: ` : ""}${text}`);
+    }
+  }
+
+  const counts = SEVERITIES.map((s) => [findings.filter((f) => f.severity === s).length, s])
+    .filter(([n]) => n)
+    .map(([n, s]) => `${n} ${s}`);
+  const parts = [
+    defuse(result.summary, 1500),
+    `**Findings:** ${counts.length ? counts.join(", ") : "none"}`,
+  ];
+  if (sensitive.length) {
+    parts.push(`**Needs a careful human look, because it changes:**\n${bullets(sensitive)}`);
+  }
+  if (general.length) parts.push(`**Not tied to a changed line:**\n${bullets(general)}`);
+  if (unreviewed.length) {
+    parts.push(
+      `**Not reviewed** (binary, or too large for GitHub to show a diff):\n${bullets(
+        unreviewed.map((p) => `\`${defuse(p, 200).replaceAll("`", "")}\``),
+      )}`,
+    );
+  }
+  parts.push(`<sub>Automated review of ${sha.slice(0, 7)}. It can be wrong, and a maintainer makes the decision.</sub>`);
+  return { labels, body: parts.join("\n\n"), comments };
+}

@@ -1,0 +1,61 @@
+# Triages issues and pull requests from contributors, and reviews the pull
+# requests, using Claude. How it works and how to tune it: docs/TRIAGE.md.
+#
+# This job holds an API key and a write token while handling text and diffs
+# written by strangers, so:
+#   - it checks out the default branch only, never the pull request
+#   - the pull request's code is fetched as text and never run
+#   - Claude gets no tools; it returns JSON that the script validates and posts
+# Keep all three true when editing.
+name: Triage
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  workflow_run:
+    workflows: [PR opened]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  # One at a time per issue/PR; workflow_run has no PR number, so use its branch.
+  group: triage-${{ github.event.issue.number || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) || github.run_id }}
+
+jobs:
+  triage:
+    if: >-
+      github.event_name == 'issues' ||
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'issue_comment' &&
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
+        (startsWith(github.event.comment.body, '/triage') || startsWith(github.event.comment.body, '/review')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # Pinned to commits, because this job has a write token and an API key.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - run: npm ci --ignore-scripts
+        working-directory: .github/triage
+
+      - run: node .github/triage/index.mjs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TRIAGE_MODEL: ${{ vars.TRIAGE_MODEL }}
