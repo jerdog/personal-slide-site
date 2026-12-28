@@ -16,7 +16,7 @@
     "a11y": "node scripts/a11y.mjs"
   },
   "dependencies": {
-    "isbot": "^5.2.6",
+    "isbot": "^5.2.7",
     "jose": "^6.3.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
