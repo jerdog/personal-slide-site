@@ -14,10 +14,15 @@ import { requireAdmin } from "~/lib/access.server";
 import { env } from "cloudflare:workers";
 import {
   deleteDrafts,
+  getDismissedSessionizeIds,
+  getSessionizeSpeakerId,
   insertTalk,
   listAllTalks,
   listDraftIds,
   publishDraftsWithSlides,
+  clearDismissedSessionizeIds,
+  dismissSessionizeIds,
+  setSessionizeSpeakerId,
   slugify,
   uniqueSlug,
 } from "~/lib/db";
@@ -27,6 +32,7 @@ import { deleteTalkObjects, slideUrl } from "~/lib/r2";
 import {
   draftTalkFromEvent,
   fetchSessionizeEvents,
+  parseSessionizeSpeakerId,
   splitSessionizeEvents,
   type SessionizeEvent,
 } from "~/lib/sessionize.server";
@@ -45,14 +51,35 @@ export async function loader({ request }: Route.LoaderArgs) {
   let sessionize: {
     upcoming: SessionizeEvent[];
     needsSlides: SessionizeEvent[];
+    dismissedCount: number;
+    speakerId: string;
     error: string | null;
-  } = { upcoming: [], needsSlides: [], error: null };
+  } = {
+    upcoming: [],
+    needsSlides: [],
+    dismissedCount: 0,
+    speakerId: "",
+    error: null,
+  };
 
-  if (env.SESSIONIZE_SPEAKER_ID) {
+  const speakerId = await getSessionizeSpeakerId(
+    env.DB,
+    env.SESSIONIZE_SPEAKER_ID,
+  );
+  sessionize.speakerId = speakerId ?? "";
+  if (speakerId) {
     try {
-      const events = await fetchSessionizeEvents(env.SESSIONIZE_SPEAKER_ID);
+      const events = await fetchSessionizeEvents(speakerId);
       const today = new Date().toISOString().slice(0, 10);
-      sessionize = { ...splitSessionizeEvents(events, talks, today), error: null };
+      const split = splitSessionizeEvents(events, talks, today);
+      const dismissed = new Set(await getDismissedSessionizeIds(env.DB));
+      sessionize = {
+        ...sessionize,
+        upcoming: split.upcoming,
+        needsSlides: split.needsSlides.filter((e) => !dismissed.has(e.id)),
+        dismissedCount: split.needsSlides.filter((e) => dismissed.has(e.id))
+          .length,
+      };
     } catch (error) {
       sessionize.error =
         error instanceof Error ? error.message : "Failed to load Sessionize";
@@ -157,7 +184,11 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 interface ActionResult {
   imported?: number;
+  /** A success note for actions that don't import talks. */
+  message?: string;
   error?: string | null;
+  /** Prefix for `error`; defaults to the import wording. */
+  errorLabel?: string;
 }
 
 export interface NotistPreviewItem {
@@ -189,6 +220,18 @@ export async function action({
   }
   if (intent === "delete-drafts") return deleteDraftsAction(formData);
   if (intent === "notist-import") return notistImport(formData);
+  if (intent === "sessionize-dismiss") {
+    const ids = formData.getAll("eventId").map(String).filter(Boolean);
+    await dismissSessionizeIds(env.DB, ids);
+    return {
+      message: `Removed ${ids.length} suggestion${ids.length === 1 ? "" : "s"}.`,
+    };
+  }
+  if (intent === "sessionize-restore") {
+    await clearDismissedSessionizeIds(env.DB);
+    return { message: "Restored removed suggestions." };
+  }
+  if (intent === "sessionize-profile") return sessionizeProfile(formData);
   return sessionizeImport(formData);
 }
 
@@ -221,6 +264,47 @@ async function deleteDraftsAction(formData: FormData) {
   return redirect(`/admin?${back}`);
 }
 
+/** Saves a new Sessionize speaker, after checking its feed loads. */
+async function sessionizeProfile(formData: FormData): Promise<ActionResult> {
+  const errorLabel = "Couldn't save Sessionize profile";
+  const raw = String(formData.get("speaker") ?? "");
+  const fallback = env.SESSIONIZE_SPEAKER_ID || null;
+  const current = await getSessionizeSpeakerId(env.DB, env.SESSIONIZE_SPEAKER_ID);
+
+  // Blank drops the saved override, whatever the default is (it may be empty,
+  // which turns Sessionize off), and needs no feed check.
+  if (!raw.trim()) {
+    await setSessionizeSpeakerId(env.DB, null);
+    if (fallback !== current) await clearDismissedSessionizeIds(env.DB);
+    return { message: "Sessionize profile reset to the default." };
+  }
+
+  const id = parseSessionizeSpeakerId(raw);
+  if (!id) {
+    return {
+      errorLabel,
+      error: "Couldn't find a Sessionize speaker id in that link",
+    };
+  }
+
+  // Saving what's already in use must not wipe the removed list.
+  if (id === current) return { message: "Sessionize profile unchanged." };
+
+  try {
+    await fetchSessionizeEvents(id);
+  } catch (error) {
+    return {
+      errorLabel,
+      error: `Sessionize didn't accept "${id}": ${error instanceof Error ? error.message : "unavailable"}`,
+    };
+  }
+  // The default isn't stored, so later changes to the wrangler var still apply.
+  await setSessionizeSpeakerId(env.DB, id === fallback ? null : id);
+  // Event ids belong to the old profile's feed.
+  await clearDismissedSessionizeIds(env.DB);
+  return { message: "Sessionize profile saved." };
+}
+
 /**
  * Imports Sessionize events as draft talks. The event list is re-fetched here
  * rather than taken from the form, so the browser only ever names which events
@@ -230,13 +314,17 @@ async function sessionizeImport(formData: FormData): Promise<ActionResult> {
   const eventId = String(formData.get("eventId") ?? "");
   if (!eventId) return { imported: 0, error: "No event specified" };
 
-  if (!env.SESSIONIZE_SPEAKER_ID) {
-    return { imported: 0, error: "SESSIONIZE_SPEAKER_ID is not set" };
+  const speakerId = await getSessionizeSpeakerId(
+    env.DB,
+    env.SESSIONIZE_SPEAKER_ID,
+  );
+  if (!speakerId) {
+    return { imported: 0, error: "No Sessionize profile is set" };
   }
 
   let events;
   try {
-    events = await fetchSessionizeEvents(env.SESSIONIZE_SPEAKER_ID);
+    events = await fetchSessionizeEvents(speakerId);
   } catch (error) {
     return {
       imported: 0,
@@ -248,9 +336,10 @@ async function sessionizeImport(formData: FormData): Promise<ActionResult> {
   const today = new Date().toISOString().slice(0, 10);
   const { needsSlides } = splitSessionizeEvents(events, talks, today);
 
+  const dismissed = new Set(await getDismissedSessionizeIds(env.DB));
   const toImport =
     eventId === "all"
-      ? needsSlides
+      ? needsSlides.filter((event) => !dismissed.has(event.id))
       : needsSlides.filter((event) => event.id === eventId);
 
   for (const event of toImport) {
@@ -594,7 +683,12 @@ export default function AdminDashboard({
   const messages = (
     <>
       {actionData?.error && (
-        <p className="text-sm text-red-400">Import failed: {actionData.error}</p>
+        <p className="text-sm text-red-400">
+          {actionData.errorLabel ?? "Import failed"}: {actionData.error}
+        </p>
+      )}
+      {actionData?.message && !actionData.error && (
+        <p className="text-sm text-green-400">{actionData.message}</p>
       )}
       {actionData?.imported !== undefined && !actionData.error && (
         <p className="text-sm text-green-400">
@@ -781,7 +875,19 @@ function SessionizePanel({
   sessionize: Route.ComponentProps["loaderData"]["sessionize"];
 }) {
   const navigation = useNavigation();
-  const importingEventId = navigation.formData?.get("eventId");
+  // Only the import forms (no intent) mark a row busy; remove forms also send
+  // an eventId.
+  const importingEventId = navigation.formData?.get("intent")
+    ? null
+    : navigation.formData?.get("eventId");
+  const [selected, setSelected] = useState<string[]>([]);
+  // Drop ids that are no longer listed (removed, imported, profile changed).
+  const visible = selected.filter((id) =>
+    sessionize.needsSlides.some((event) => event.id === id),
+  );
+  const allSelected =
+    sessionize.needsSlides.length > 0 &&
+    visible.length === sessionize.needsSlides.length;
 
   return (
     <div className="space-y-6">
@@ -808,19 +914,66 @@ function SessionizePanel({
             here yet. Importing creates a draft with the conference, date and
             location filled in — add the title, abstract and slides afterwards.
           </p>
+          <Form
+            method="post"
+            id="sessionize-bulk"
+            onSubmit={() => setSelected([])}
+            className="mb-2 flex items-center justify-between text-sm"
+          >
+            <input type="hidden" name="intent" value="sessionize-dismiss" />
+            <label className="flex items-center gap-2 text-neutral-400">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={(e) =>
+                  setSelected(
+                    e.target.checked
+                      ? sessionize.needsSlides.map((event) => event.id)
+                      : [],
+                  )
+                }
+              />
+              Select all
+            </label>
+            <button
+              type="submit"
+              disabled={visible.length === 0}
+              className="rounded border border-neutral-700 px-3 py-1.5 hover:border-neutral-500 disabled:opacity-50"
+            >
+              Remove selected ({visible.length})
+            </button>
+          </Form>
           <ul className="divide-y divide-neutral-800 border-y border-neutral-800">
             {sessionize.needsSlides.map((event) => (
               <li
                 key={event.id}
                 className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div>
-                  <p className="font-medium">{event.name}</p>
-                  <p className="text-sm text-neutral-500">
-                    {formatEventDate(event.startDate)}
-                    {event.location ? ` · ${event.location}` : ""}
-                  </p>
-                </div>
+                <label className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    form="sessionize-bulk"
+                    name="eventId"
+                    value={event.id}
+                    checked={visible.includes(event.id)}
+                    onChange={(e) =>
+                      setSelected(
+                        e.target.checked
+                          ? [...visible, event.id]
+                          : visible.filter((id) => id !== event.id),
+                      )
+                    }
+                    aria-label={`Select ${event.name}`}
+                    className="mt-1.5"
+                  />
+                  <div>
+                    <p className="font-medium">{event.name}</p>
+                    <p className="text-sm text-neutral-500">
+                      {formatEventDate(event.startDate)}
+                      {event.location ? ` · ${event.location}` : ""}
+                    </p>
+                  </div>
+                </label>
                 <div className="flex shrink-0 gap-2">
                   <Form method="post">
                     <input type="hidden" name="eventId" value={event.id} />
@@ -839,6 +992,17 @@ function SessionizePanel({
                   >
                     Add slides
                   </Link>
+                  <Form method="post">
+                    <input type="hidden" name="intent" value="sessionize-dismiss" />
+                    <input type="hidden" name="eventId" value={event.id} />
+                    <button
+                      type="submit"
+                      aria-label={`Remove ${event.name} from suggestions`}
+                      className="rounded border border-neutral-700 px-3 py-1.5 text-sm hover:border-neutral-500"
+                    >
+                      Remove
+                    </button>
+                  </Form>
                 </div>
               </li>
             ))}
@@ -865,11 +1029,50 @@ function SessionizePanel({
         </section>
       )}
 
+      {sessionize.dismissedCount > 0 && (
+        <Form method="post" className="text-sm text-neutral-500">
+          <input type="hidden" name="intent" value="sessionize-restore" />
+          {sessionize.dismissedCount} removed from suggestions.{" "}
+          <button type="submit" className="underline hover:text-neutral-300">
+            Restore
+          </button>
+        </Form>
+      )}
+
       {sessionize.error && (
         <p className="text-sm text-neutral-500">
           Sessionize unavailable: {sessionize.error}
         </p>
       )}
+
+      <Form method="post" className="space-y-2" key={sessionize.speakerId}>
+        <input type="hidden" name="intent" value="sessionize-profile" />
+        <label
+          htmlFor="sessionize-speaker"
+          className="block text-sm font-semibold text-neutral-400"
+        >
+          Sessionize profile
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="sessionize-speaker"
+            name="speaker"
+            defaultValue={sessionize.speakerId}
+            placeholder="Speaker id or sessionize.com link"
+            className="min-w-0 flex-1 rounded border border-neutral-700 bg-transparent px-3 py-1.5 text-sm"
+          />
+          <button
+            type="submit"
+            className="rounded border border-neutral-700 px-3 py-1.5 text-sm hover:border-neutral-500"
+          >
+            Save
+          </button>
+        </div>
+        <p className="text-sm text-neutral-500">
+          Changing the profile clears removed suggestions. Leave blank to use
+          the default.
+        </p>
+      </Form>
     </div>
   );
 }
