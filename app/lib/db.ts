@@ -429,7 +429,6 @@ export async function setSetting(
 }
 
 const SESSIONIZE_SPEAKER_KEY = "sessionize_speaker_id";
-const SESSIONIZE_DISMISSED_KEY = "sessionize_dismissed";
 
 /** The saved Sessionize speaker id, else the one from wrangler vars. */
 export async function getSessionizeSpeakerId(
